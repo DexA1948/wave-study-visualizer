@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wave Physics & Photoelectric Foundations</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .canvas-container {
+            position: relative;
+            background: #0f172a; /* Slate 900 */
+            border-radius: 0.5rem;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        .math-text { font-family: 'Times New Roman', Times, serif; font-style: italic; }
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #3b82f6; }
+        .tab-inactive { color: #94a3b8; }
+        .tab-inactive:hover { color: #e2e8f0; }
+        .formula-box { background: rgba(30, 41, 59, 0.5); border-left: 3px solid #3b82f6; padding: 0.5rem; margin-bottom: 0.5rem; font-family: monospace; }
+        .min-max-label { display: flex; justify-content: space-between; font-size: 0.7rem; color: #64748b; margin-top: 2px; }
+        .stat-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; margin-bottom: 0.5rem; }
+        .stat-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .calc-line { font-size: 0.7rem; color: #a3e635; margin-top: 0.25rem; border-top: 1px dashed #334155; padding-top: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        .comparison-table td, .comparison-table th { padding: 0.5rem; border: 1px solid #334155; text-align: center; font-size: 0.85rem; }
+        .comparison-table th { background: #1e293b; color: #94a3b8; }
+        .string-btn { background: #1e293b; border: 1px solid #334155; border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: 0.75rem; color: #cbd5e1; transition: all 0.2s; }
+        .string-btn:hover { background: #334155; border-color: #475569; }
+        .string-btn.active-string { background: #3b82f6; color: white; border-color: #2563eb; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="waves" class="text-blue-500"></i>
+                Wave Physics <span class="text-slate-500 font-normal hidden sm:inline">| From Circles to Photons</span>
+            </h1>
+            <nav class="flex gap-4 text-sm font-medium">
+                <button onclick="switchTab('circle')" id="btn-circle" class="tab-active px-2 py-1 transition">Circles & Waves</button>
+                <button onclick="switchTab('lab')" id="btn-lab" class="tab-inactive px-2 py-1 transition">Wave Lab</button>
+                <button onclick="switchTab('intensity')" id="btn-intensity" class="tab-inactive px-2 py-1 transition">Intensity vs Amp</button>
+                <button onclick="switchTab('string')" id="btn-string" class="tab-inactive px-2 py-1 transition">Guitar Analogy</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="flex-grow p-4 max-w-6xl mx-auto w-full">
+
+        <!-- MODULE 1: CIRCLE CONNECTION -->
+        <section id="tab-circle" class="space-y-6 animate-fade-in">
+            <div class="grid md:grid-cols-3 gap-6">
+                <!-- Visualizer -->
+                <div class="md:col-span-2 space-y-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wide">Visualizer</h2>
+                        <div class="flex gap-2">
+                            <button onclick="toggleCirclePause()" id="circlePauseBtn" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1 rounded flex items-center gap-1">
+                                <i data-lucide="pause" class="w-3 h-3"></i> Pause
+                            </button>
+                            <button onclick="resetCircle()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-3 py-1 rounded flex items-center gap-1">
+                                <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+                            </button>
+                        </div>
+                    </div>
+                    <div class="canvas-container h-80 border border-slate-700 relative">
+                        <canvas id="circleCanvas"></canvas>
+                        <!-- Top Left: Cycle Info -->
+                        <div class="absolute top-2 left-2 bg-black/60 backdrop-blur px-3 py-2 rounded border border-slate-600 text-xs font-mono">
+                            <div class="text-slate-400">Rotations Completed</div>
+                            <div class="text-xl text-blue-400" id="circleRotations">0</div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-400 font-mono">
+                        <span>Left: Rotating Phasor (The Circle)</span>
+                        <span>Right: Sine Projection (The Wave)</span>
+                    </div>
+                </div>
+
+                <!-- Controls & Stats -->
+                <div class="bg-slate-900 p-6 rounded-lg border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-white mb-4">Circular Motion Logic</h2>
+                        <div class="space-y-4 text-sm">
+                            <div class="flex flex-col gap-1">
+                                <div class="flex justify-between">
+                                    <label class="text-slate-400">Angular Velocity (&omega;)</label>
+                                    <span id="circleOmegaVal" class="text-blue-400 font-mono">1.0 rad/s</span>
+                                </div>
+                                <input type="range" id="circleSpeed" min="0.1" max="5.0" step="0.1" value="1.0" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb">
+                                <div class="min-max-label"><span>0.1 (Slow)</span><span>5.0 (Fast)</span></div>
+                            </div>
+                            <div class="flex flex-col gap-1">
+                                <div class="flex justify-between">
+                                    <label class="text-slate-400">Radius / Amplitude (A)</label>
+                                    <span id="circleRadiusVal" class="text-purple-400 font-mono">50 px</span>
+                                </div>
+                                <input type="range" id="circleRadius" min="20" max="80" value="50" class="w-full h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb">
+                                <div class="min-max-label"><span>20 px</span><span>80 px</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Improved Stats Panel -->
+                    <div class="mt-6 bg-slate-800/50 p-4 rounded border border-slate-700 font-mono text-sm">
+                        
+                        <!-- TIME -->
+                        <div class="stat-row">
+                            <div>
+                                <div class="text-slate-400 text-xs">Total Time (t)</div>
+                                <div id="circleTime" class="text-white">0.00s</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-slate-400 text-xs">Cycle Time (0-T)</div>
+                                <div id="circleCycleTime" class="text-green-400">0.00s</div>
+                            </div>
+                        </div>
+
+                        <!-- ANGLE -->
+                        <div class="stat-row">
+                            <div class="w-full">
+                                <div class="text-slate-400 text-xs flex justify-between">
+                                    <span>Current Angle (&theta;)</span>
+                                    <span class="text-slate-600">Range: 0 &rarr; 2&pi; (6.28)</span>
+                                </div>
+                                <div class="flex justify-between items-baseline mt-1">
+                                    <span id="circleAngleRad" class="text-green-400 text-lg">0.00 rad</span>
+                                    <span id="circleAngleDeg" class="text-slate-400 text-xs">0&deg;</span>
+                                </div>
+                                <!-- Progress Bar for Angle -->
+                                <div class="w-full h-1 bg-slate-700 mt-1 rounded overflow-hidden">
+                                    <div id="angleProgress" class="h-full bg-green-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ARC LENGTH -->
+                        <div class="stat-row">
+                            <div class="w-full">
+                                <div class="text-slate-400 text-xs flex justify-between">
+                                    <span>Current Arc Length (s = r&theta;)</span>
+                                    <span class="text-slate-600">Max: <span id="valCircumference">--</span></span>
+                                </div>
+                                <div id="circleArc" class="text-yellow-400 text-lg mt-1">0 px</div>
+                                <div class="text-[10px] text-slate-500 mt-1">Resets every rotation (Circumference)</div>
+                            </div>
+                        </div>
+
+                        <!-- HEIGHT -->
+                        <div class="stat-row">
+                            <div class="w-full">
+                                <div class="text-slate-400 text-xs">Height (y = r sin&theta;)</div>
+                                <div id="circleYCalc" class="text-purple-400 text-sm mt-1 font-bold">0 = 50 &middot; sin(0)</div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- MODULE 2: WAVE LAB -->
+        <section id="tab-lab" class="hidden space-y-6">
+            
+            <!-- Formulas Section -->
+            <div class="bg-slate-900 p-4 rounded-lg border border-slate-800">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-lg font-bold text-white">Wave Equation Forms</h2>
+                    <div class="flex items-center gap-4">
+                        <div class="text-xs bg-slate-800 px-2 py-1 rounded text-green-400 font-mono">
+                            Time t = <span id="labTimeDisplay" class="text-white">0.00</span>s
+                        </div>
+                        <button onclick="toggleWavePause()" id="wavePauseBtn" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1 rounded flex items-center gap-1">
+                            <i data-lucide="pause" class="w-3 h-3"></i> Pause
+                        </button>
+                    </div>
+                </div>
+                <div class="grid md:grid-cols-3 gap-4 text-xs md:text-sm">
+                    <div class="formula-box">
+                        <div class="text-slate-400 mb-1">Standard Angular Form</div>
+                        <div class="text-blue-300">y(t) = A sin(&omega;t)</div>
+                        <div class="text-white mt-1 font-bold" id="eqAngular">y(t) = 8.0 sin(0.63 t)</div>
+                        <div class="calc-line" id="calcAngular">8.0 · sin(0.63 · 0) = 0</div>
+                    </div>
+                    <div class="formula-box">
+                        <div class="text-slate-400 mb-1">Frequency Form</div>
+                        <div class="text-blue-300">y(t) = A sin(2&pi; f t)</div>
+                        <div class="text-white mt-1 font-bold" id="eqFreq">y(t) = 8.0 sin(2&pi; · 0.1 t)</div>
+                        <div class="calc-line" id="calcFreq">8.0 · sin(6.28 · 0.1 · 0) = 0</div>
+                    </div>
+                    <div class="formula-box">
+                        <div class="text-slate-400 mb-1">Period Form</div>
+                        <div class="text-blue-300">y(t) = A sin( (2&pi;/T) t)</div>
+                        <div class="text-white mt-1 font-bold" id="eqPeriod">y(t) = 8.0 sin( (2&pi;/10) t)</div>
+                        <div class="calc-line" id="calcPeriod">8.0 · sin((6.28/10) · 0) = 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 relative">
+                    <div class="canvas-container h-96 border border-slate-700">
+                        <canvas id="waveCanvas"></canvas>
+                        <!-- Axis Labels -->
+                        <div class="absolute bottom-2 right-2 text-xs text-slate-500">Time (t) &rarr;</div>
+                        <div class="absolute top-2 left-2 text-xs text-slate-500">Amplitude (y) &uarr;</div>
+                    </div>
+                    
+                    <!-- Stopwatch Tool -->
+                    <div class="absolute top-4 right-4 bg-slate-800/90 backdrop-blur p-3 rounded border border-slate-600 shadow-xl flex flex-col items-center gap-2 w-32">
+                        <span class="text-xs text-slate-400 uppercase tracking-wider font-bold">Stopwatch</span>
+                        <div id="stopwatchDisplay" class="text-2xl font-mono text-white">00:00</div>
+                        <div class="flex gap-2 w-full">
+                            <button onclick="toggleStopwatch()" id="stopwatchBtn" class="bg-green-600 hover:bg-green-500 text-white text-xs py-1 px-2 rounded flex-1">Start</button>
+                            <button onclick="resetStopwatch()" class="bg-slate-600 hover:bg-slate-500 text-white text-xs py-1 px-2 rounded flex-1">Reset</button>
+                        </div>
+                        <p class="text-[10px] text-slate-400 text-center leading-tight mt-1">
+                            Count peaks to measure Period (T).
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 p-6 rounded-lg border border-slate-800 flex flex-col gap-6">
+                    <div>
+                        <h3 class="font-bold text-white mb-4">Controls</h3>
+                        
+                        <!-- Amplitude Control -->
+                        <div class="mb-4">
+                            <div class="flex justify-between mb-1">
+                                <label class="text-sm text-purple-400">Amplitude (A)</label>
+                                <span id="valAmp" class="text-sm font-mono text-white">8.0</span>
+                            </div>
+                            <input type="range" id="sliderAmp" min="1" max="15" step="0.5" value="8.0" class="w-full h-1 bg-slate-700 rounded-lg slider-thumb">
+                            <div class="min-max-label"><span>1.0</span><span>15.0</span></div>
+                        </div>
+
+                        <!-- Frequency Control -->
+                        <div class="mb-4">
+                            <div class="flex justify-between mb-1">
+                                <label class="text-sm text-green-400">Frequency (f)</label>
+                                <span id="valFreq" class="text-sm font-mono text-white">0.1 Hz</span>
+                            </div>
+                            <input type="range" id="sliderFreq" min="0.1" max="2.0" step="0.1" value="0.1" class="w-full h-1 bg-slate-700 rounded-lg slider-thumb">
+                            <div class="min-max-label"><span>0.1 Hz</span><span>2.0 Hz</span></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800 p-4 rounded text-sm space-y-2 font-mono">
+                        <p class="font-bold text-slate-300 border-b border-slate-600 pb-1">Properties</p>
+                        <div class="flex justify-between">
+                            <span>Omega (&omega;):</span>
+                            <span id="calcOmega" class="text-blue-300">0.63 rad/s</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Period (T):</span>
+                            <span id="calcPeriod" class="text-blue-300">10.00 s</span>
+                        </div>
+                    </div>
+                    
+                    <button onclick="resetToEquation()" class="mt-auto w-full border border-blue-500 text-blue-400 hover:bg-blue-900/30 py-2 rounded text-sm transition">
+                        Reset to y(t) = 8.0 sin(0.2&pi;t)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 3: INTENSITY EXPLAINER -->
+        <section id="tab-intensity" class="hidden space-y-6">
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- Classical View -->
+                <div class="bg-slate-900 p-6 rounded-lg border border-slate-800">
+                    <h3 class="text-xl font-bold text-purple-400 mb-2">1. Classical View (Water/Sound)</h3>
+                    <div class="canvas-container h-48 mb-4 border border-slate-700">
+                        <canvas id="classCanvas"></canvas>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <label class="text-sm">Amplitude:</label>
+                        <input type="range" id="classSlider" min="10" max="50" value="20" class="flex-grow h-1 bg-slate-700 rounded slider-thumb">
+                    </div>
+                    <div class="min-max-label"><span>10</span><span>50</span></div>
+                    <p class="mt-4 text-sm text-slate-300">
+                        <strong>Logic:</strong> Intensity is proportional to Amplitude Squared (<span class="math-text">I &propto; A<sup>2</sup></span>).
+                        <br>Making it "brighter" or "louder" means making the wave <em>taller</em>.
+                    </p>
+                </div>
+
+                <!-- Quantum View -->
+                <div class="bg-slate-900 p-6 rounded-lg border border-slate-800">
+                    <h3 class="text-xl font-bold text-yellow-400 mb-2">2. Quantum View (Light/Photons)</h3>
+                    <div class="canvas-container h-48 mb-4 border border-slate-700 relative bg-black">
+                        <canvas id="quantCanvas"></canvas>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <label class="text-sm">Intensity (Brightness):</label>
+                        <input type="range" id="quantSlider" min="1" max="100" value="20" class="flex-grow h-1 bg-slate-700 rounded slider-thumb">
+                    </div>
+                    <div class="min-max-label"><span>1%</span><span>100%</span></div>
+                    <p class="mt-4 text-sm text-slate-300">
+                        <strong>Logic:</strong> In the Photoelectric effect, "Brightness" means <strong>more photons</strong> hitting the metal.
+                        <br>Increasing intensity does NOT change the energy of individual photons, just the count.
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Math Reference -->
+            <div class="grid md:grid-cols-2 gap-4 mt-6">
+                 <div class="bg-slate-900 p-4 rounded border border-slate-700">
+                     <h4 class="font-bold text-white mb-2">Wave Math</h4>
+                     <p class="font-mono text-sm text-slate-400 mb-1">y(t) = A sin(2&pi;ft)</p>
+                     <p class="text-xs text-slate-500">Where A is amplitude, f is frequency.</p>
+                     <br>
+                     <p class="font-mono text-sm text-slate-400 mb-1">v = f &lambda;</p>
+                     <p class="text-xs text-slate-500">Speed = Frequency &times; Wavelength</p>
+                 </div>
+                 <div class="bg-slate-900 p-4 rounded border border-slate-700">
+                     <h4 class="font-bold text-white mb-2">Energy Math</h4>
+                     <p class="font-mono text-sm text-slate-400 mb-1">E = hf</p>
+                     <p class="text-xs text-slate-500">Energy of one photon depends ONLY on frequency (h is Planck's constant).</p>
+                     <br>
+                     <p class="font-mono text-sm text-slate-400 mb-1">KE<sub>max</sub> = hf - &Phi;</p>
+                     <p class="text-xs text-slate-500">Photoelectric Equation: Kinetic Energy = Photon Energy - Work Function.</p>
+                 </div>
+            </div>
+        </section>
+
+        <!-- MODULE 4: STRING VISUALIZER -->
+        <section id="tab-string" class="hidden flex flex-col gap-6">
+            
+            <!-- THE ANALOGY TABLE (Lock This In) -->
+            <div class="bg-gradient-to-r from-blue-900/50 to-purple-900/50 p-6 rounded-lg border border-blue-700 shadow-lg">
+                <h3 class="text-xl font-bold text-white mb-4 text-center">The Most Important Comparison (Lock This In)</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full comparison-table border-collapse">
+                        <thead>
+                            <tr>
+                                <th>Action</th>
+                                <th>Guitar String Effect</th>
+                                <th>Light (Photon) Effect</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-slate-300">
+                            <tr>
+                                <td class="font-bold text-white">Pluck Harder / Increase Source Power</td>
+                                <td>
+                                    <div class="text-purple-400 font-bold">Increase Amplitude</div>
+                                    <div class="text-xs">Result: Louder Sound</div>
+                                </td>
+                                <td>
+                                    <div class="text-yellow-400 font-bold">Brighter Light</div>
+                                    <div class="text-xs">Same Color, Just More Intense (More Photons)</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="font-bold text-white">Change String / Change Color</td>
+                                <td>
+                                    <div class="text-green-400 font-bold">Change Frequency</div>
+                                    <div class="text-xs">Result: Higher Pitch</div>
+                                </td>
+                                <td>
+                                    <div class="text-blue-400 font-bold">Higher Photon Energy</div>
+                                    <div class="text-xs">Result: Different Color (Red &rarr; Blue &rarr; UV)</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="md:col-span-2 bg-slate-900 p-4 rounded border border-slate-800">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold text-white text-sm uppercase">Simulate Guitar Strings</h4>
+                        <div class="flex gap-1">
+                            <button onclick="setGuitarPreset('E2')" class="string-btn">Low E</button>
+                            <button onclick="setGuitarPreset('A2')" class="string-btn">A</button>
+                            <button onclick="setGuitarPreset('D3')" class="string-btn">D</button>
+                            <button onclick="setGuitarPreset('G3')" class="string-btn">G</button>
+                            <button onclick="setGuitarPreset('B3')" class="string-btn">B</button>
+                            <button onclick="setGuitarPreset('E4')" class="string-btn">High E</button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="text-xs text-blue-400 font-bold uppercase">Tension (T)</label>
+                            <input type="range" id="stringTension" min="0.1" max="1.0" step="0.05" value="0.5" class="w-full h-1 bg-slate-700 rounded-lg slider-thumb mt-2">
+                            <div class="min-max-label"><span>0.1 (Loose)</span><span>1.0 (Tight)</span></div>
+                        </div>
+                        <div>
+                            <label class="text-xs text-yellow-400 font-bold uppercase">String Thickness (&mu;)</label>
+                            <input type="range" id="stringDensity" min="1" max="10" step="1" value="1" class="w-full h-1 bg-slate-700 rounded-lg slider-thumb mt-2">
+                            <div class="min-max-label"><span>1 (Thin)</span><span>10 (Thick)</span></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-800 p-4 rounded border border-slate-700 text-xs text-slate-300">
+                    <h4 class="font-bold text-white mb-1">Why does pitch change?</h4>
+                    <p class="mb-2">Frequency depends on Tension (T) and Thickness/Density (&mu;).</p>
+                    <div class="font-mono bg-slate-900 p-2 rounded mb-2">v = &radic;(T / &mu;)</div>
+                    <ul class="list-disc pl-4 space-y-1">
+                        <li><strong>Low E String:</strong> Thick & Loose (Low Freq).</li>
+                        <li><strong>High E String:</strong> Thin & Tight (High Freq).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="h-[350px] flex flex-col">
+                <div class="bg-slate-800 p-2 rounded-t-lg border border-slate-700 flex justify-between items-center text-xs">
+                    <div class="font-mono text-slate-300 flex flex-col sm:flex-row gap-1 sm:gap-4">
+                        <span>Est. Freq: <span id="stringFreqVal" class="text-white font-bold">-- Hz</span></span>
+                        <span class="hidden sm:inline text-slate-500">|</span>
+                        <span>Wave Speed: <span id="stringSpeedVal" class="text-white font-bold">-- units/s</span></span>
+                        <span class="hidden sm:inline text-slate-500">|</span>
+                        <span class="text-green-400 flex items-center gap-1"><i data-lucide="volume-2" class="w-3 h-3"></i> Drag & Release to Play</span>
+                    </div>
+                    <button onclick="resetString()" class="bg-slate-600 hover:bg-slate-500 px-3 py-1 rounded text-white">Stop/Reset</button>
+                </div>
+                <div class="canvas-container flex-grow border border-slate-700 rounded-b-lg cursor-grab active:cursor-grabbing relative">
+                    <canvas id="stringCanvas"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center p-4 text-xs text-slate-600 border-t border-slate-800">
+        Generated for Physics Study | Gemini 2.0 Flash
+    </footer>
+
+    <script>
+        // --- GLOBAL STATE ---
+        const colors = {
+            primary: '#3b82f6',
+            accent: '#a855f7',
+            grid: '#1e293b',
+            text: '#94a3b8'
+        };
+
+        let activeTab = 'circle';
+        
+        // Audio Context for String
+        let audioCtx;
+        
+        // --- NAVIGATION ---
+        function switchTab(tabId) {
+            ['circle', 'lab', 'intensity', 'string'].forEach(t => {
+                document.getElementById('tab-' + t).classList.add('hidden');
+                document.getElementById('btn-' + t).className = 'tab-inactive px-2 py-1 transition';
+            });
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            document.getElementById('btn-' + tabId).className = 'tab-active px-2 py-1 transition';
+            activeTab = tabId;
+            requestAnimationFrame(() => resizeCanvases());
+            
+            // Init Audio Context on first interaction with String tab if needed
+            if (tabId === 'string' && !audioCtx) {
+                // Audio context usually needs user gesture, we'll init but resume in pluck
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                } catch(e) { console.log("Audio not supported"); }
+            }
+        }
+
+        // --- CANVAS UTILS ---
+        function setupCanvas(id) {
+            const canvas = document.getElementById(id);
+            if(!canvas) return null;
+            const ctx = canvas.getContext('2d');
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            return { canvas, ctx, width: canvas.width, height: canvas.height };
+        }
+
+        function resizeCanvases() {
+            if(activeTab === 'circle') initCircle();
+            if(activeTab === 'lab') initWaveLab();
+            if(activeTab === 'intensity') initIntensity();
+            if(activeTab === 'string') initString();
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- MODULE 1: CIRCLE VISUALIZER ---
+        let circleTime = 0;
+        let isCirclePaused = false;
+        
+        function toggleCirclePause() {
+            isCirclePaused = !isCirclePaused;
+            const btn = document.getElementById('circlePauseBtn');
+            if(isCirclePaused) {
+                btn.innerHTML = `<i data-lucide="play" class="w-3 h-3"></i> Resume`;
+                btn.classList.replace('bg-blue-600', 'bg-green-600');
+            } else {
+                btn.innerHTML = `<i data-lucide="pause" class="w-3 h-3"></i> Pause`;
+                btn.classList.replace('bg-green-600', 'bg-blue-600');
+            }
+            if(window.lucide) lucide.createIcons();
+        }
+
+        function resetCircle() {
+            circleTime = 0;
+            isCirclePaused = true;
+            toggleCirclePause(); // This effectively sets paused to false and updates button
+            isCirclePaused = false; // ensure running
+        }
+
+        function initCircle() {
+            const setup = setupCanvas('circleCanvas');
+            if(!setup) return;
+            const { canvas, ctx, width, height } = setup;
+            
+            const centerX = width * 0.25;
+            const centerY = height / 2;
+            const waveStartX = width * 0.5;
+            const history = [];
+
+            function animate() {
+                if(activeTab !== 'circle') { requestAnimationFrame(animate); return; }
+                
+                const speed = parseFloat(document.getElementById('circleSpeed').value);
+                const radius = parseFloat(document.getElementById('circleRadius').value);
+                
+                // Calculations
+                const period = (2 * Math.PI) / speed; // T = 2pi / omega
+                const circumference = 2 * Math.PI * radius;
+
+                // Update Time
+                if(!isCirclePaused) {
+                    circleTime += 0.02; // Base time tick
+                }
+                
+                // Logic
+                const totalAngle = circleTime * speed; 
+                const currentCycleAngle = totalAngle % (2 * Math.PI); // 0 to 2pi
+                const currentCycleTime = circleTime % period;
+                const totalRotations = Math.floor(totalAngle / (2 * Math.PI));
+                
+                // Arc Length: s = r * theta (using CURRENT cycle angle to prevent infinite growth)
+                const currentArcLength = radius * currentCycleAngle;
+
+                // Update DOM Stats
+                document.getElementById('circleOmegaVal').innerText = speed.toFixed(1) + " rad/s";
+                document.getElementById('circleRadiusVal').innerText = radius.toFixed(0) + " px";
+                
+                // Time
+                document.getElementById('circleTime').innerText = circleTime.toFixed(2) + 's';
+                document.getElementById('circleCycleTime').innerText = currentCycleTime.toFixed(2) + 's / ' + period.toFixed(2) + 's';
+
+                // Angle
+                document.getElementById('circleAngleRad').innerText = currentCycleAngle.toFixed(2) + ' rad';
+                document.getElementById('circleAngleDeg').innerText = (currentCycleAngle * (180/Math.PI)).toFixed(0) + '°';
+                document.getElementById('circleRotations').innerText = totalRotations;
+                
+                // Progress Bar
+                const progressPct = (currentCycleAngle / (2*Math.PI)) * 100;
+                document.getElementById('angleProgress').style.width = progressPct + '%';
+
+                // Arc & Height
+                document.getElementById('circleArc').innerText = currentArcLength.toFixed(0) + ' px';
+                document.getElementById('valCircumference').innerText = circumference.toFixed(0) + ' px';
+                
+                const heightY = (centerY - (centerY - radius * Math.sin(totalAngle))).toFixed(0);
+                document.getElementById('circleYCalc').innerText = 
+                    `${heightY} = ${radius.toFixed(0)} · sin(${currentCycleAngle.toFixed(2)})`;
+
+
+                // --- DRAWING ---
+                const px = centerX + radius * Math.cos(totalAngle);
+                const py = centerY - radius * Math.sin(totalAngle); // Canvas Y is inverted
+                
+                // Wave history
+                if(!isCirclePaused) {
+                    history.unshift(py);
+                    if (history.length > width * 0.5) history.pop();
+                }
+
+                ctx.clearRect(0, 0, width, height);
+
+                // Grid/Axis
+                ctx.strokeStyle = colors.grid;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, centerY); ctx.lineTo(width, centerY);
+                ctx.moveTo(centerX, 0); ctx.lineTo(centerX, height);
+                ctx.moveTo(waveStartX, 0); ctx.lineTo(waveStartX, height);
+                ctx.stroke();
+
+                // Circle
+                ctx.strokeStyle = '#475569';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Green Arc (Visualizing Angle)
+                ctx.strokeStyle = '#22c55e'; // Green
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                // Canvas arc angles are clockwise from positive x-axis usually, but math is counter-clockwise
+                // We draw from 0 to -currentCycleAngle because canvas Y is flipped
+                ctx.arc(centerX, centerY, radius, 0, -currentCycleAngle, true);
+                ctx.stroke();
+
+                // Radius Line
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY); ctx.lineTo(px, py); ctx.stroke();
+
+                // Projection Lines
+                ctx.strokeStyle = 'rgba(59, 130, 246, 0.3)';
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(px, py); ctx.lineTo(waveStartX, py); ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Point
+                ctx.fillStyle = colors.primary;
+                ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+
+                // Wave
+                ctx.strokeStyle = colors.accent;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < history.length; i++) {
+                    ctx.lineTo(waveStartX + i * 2, history[i]);
+                }
+                ctx.stroke();
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // --- MODULE 2: WAVE LAB ---
+        let labTime = 0;
+        let isWavePaused = false;
+        let stopwatchRunning = false;
+        let stopwatchStart = 0;
+        let stopwatchElapsed = 0;
+        let stopwatchInterval;
+
+        function toggleWavePause() {
+            isWavePaused = !isWavePaused;
+            const btn = document.getElementById('wavePauseBtn');
+            if(isWavePaused) {
+                btn.innerHTML = `<i data-lucide="play" class="w-3 h-3"></i> Resume`;
+                btn.classList.replace('bg-blue-600', 'bg-green-600');
+            } else {
+                btn.innerHTML = `<i data-lucide="pause" class="w-3 h-3"></i> Pause`;
+                btn.classList.replace('bg-green-600', 'bg-blue-600');
+            }
+            if(window.lucide) lucide.createIcons();
+        }
+
+        function initWaveLab() {
+            const setup = setupCanvas('waveCanvas');
+            if(!setup) return;
+            const { canvas, ctx, width, height } = setup;
+            const midY = height / 2;
+            
+            function animate() {
+                if(activeTab !== 'lab') { requestAnimationFrame(animate); return; }
+
+                const ampInput = parseFloat(document.getElementById('sliderAmp').value);
+                const freqInput = parseFloat(document.getElementById('sliderFreq').value);
+                
+                // Update Formulas
+                const omega = (2 * Math.PI * freqInput).toFixed(2);
+                const period = (1/freqInput).toFixed(2);
+                
+                document.getElementById('eqAngular').innerText = `y(t) = ${ampInput.toFixed(1)} sin(${omega} t)`;
+                document.getElementById('eqFreq').innerText = `y(t) = ${ampInput.toFixed(1)} sin(2π · ${freqInput.toFixed(1)} t)`;
+                document.getElementById('eqPeriod').innerText = `y(t) = ${ampInput.toFixed(1)} sin((2π / ${period}) t)`;
+                
+                // Stats
+                document.getElementById('valAmp').innerText = ampInput.toFixed(1);
+                document.getElementById('valFreq').innerText = freqInput.toFixed(1) + " Hz";
+                document.getElementById('calcOmega').innerText = omega + " rad/s";
+                document.getElementById('calcPeriod').innerText = period + " s";
+
+                // Visual Constants
+                const visualScaleY = 10; 
+                const visualScaleX = 100; // pixels per second
+
+                if(!isWavePaused) {
+                    labTime += 1/60; 
+                }
+                document.getElementById('labTimeDisplay').innerText = labTime.toFixed(2);
+
+                // --- LIVE FORMULA CALCULATIONS ---
+                const t = labTime.toFixed(2);
+                const A = ampInput.toFixed(1);
+                
+                // 1. Angular Calc
+                const angTerm = (omega * labTime).toFixed(2);
+                const angRes = (ampInput * Math.sin(omega * labTime)).toFixed(2);
+                document.getElementById('calcAngular').innerText = 
+                    `${A} · sin(${omega} · ${t}) = ${A} · sin(${angTerm}) = ${angRes}`;
+
+                // 2. Frequency Calc
+                const freqTerm = (2 * Math.PI * freqInput * labTime).toFixed(2);
+                const freqRes = (ampInput * Math.sin(2 * Math.PI * freqInput * labTime)).toFixed(2);
+                document.getElementById('calcFreq').innerText = 
+                    `${A} · sin(6.28 · ${freqInput.toFixed(1)} · ${t}) = ${freqRes}`;
+
+                // 3. Period Calc
+                const perTerm = ((2*Math.PI / period) * labTime).toFixed(2);
+                const perRes = freqRes; // mathematically same
+                document.getElementById('calcPeriod').innerText = 
+                    `${A} · sin((6.28 / ${period}) · ${t}) = ${perRes}`;
+
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0,0, width, height);
+
+                // Grid
+                ctx.strokeStyle = colors.grid;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, midY); ctx.lineTo(width, midY);
+                for(let x=0; x<width; x+=visualScaleX) {
+                    ctx.moveTo(x, 0); ctx.lineTo(x, height);
+                }
+                ctx.stroke();
+
+                // Wave Drawing
+                ctx.strokeStyle = colors.primary;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                
+                for (let x = 0; x < width; x++) {
+                    const angle = 2 * Math.PI * freqInput * (x/visualScaleX - labTime); 
+                    const y = ampInput * visualScaleY * Math.sin(angle);
+                    ctx.lineTo(x, midY - y);
+                }
+                ctx.stroke();
+
+                // Marker
+                const tracerX = 0; 
+                const tracerAngle = 2 * Math.PI * freqInput * (tracerX/visualScaleX - labTime);
+                const tracerYVisual = ampInput * visualScaleY * Math.sin(tracerAngle);
+                
+                // Particle at x=0
+                ctx.fillStyle = '#a3e635'; // Lime green
+                ctx.beginPath();
+                ctx.arc(0, midY - tracerYVisual, 8, 0, Math.PI*2); 
+                ctx.fill();
+                
+                // Secondary particle
+                const p2Angle = 2 * Math.PI * freqInput * (100/visualScaleX - labTime);
+                const p2Y = ampInput * visualScaleY * Math.sin(p2Angle);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.beginPath();
+                ctx.arc(100, midY - p2Y, 4, 0, Math.PI*2);
+                ctx.fill();
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function resetToEquation() {
+            document.getElementById('sliderAmp').value = 8.0;
+            document.getElementById('sliderFreq').value = 0.1;
+        }
+
+        // Stopwatch functions
+        function toggleStopwatch() {
+            const btn = document.getElementById('stopwatchBtn');
+            if(stopwatchRunning) {
+                clearInterval(stopwatchInterval);
+                stopwatchRunning = false;
+                btn.innerText = "Start";
+                btn.classList.replace('bg-red-600', 'bg-green-600');
+            } else {
+                stopwatchStart = Date.now() - stopwatchElapsed;
+                stopwatchInterval = setInterval(updateStopwatch, 10);
+                stopwatchRunning = true;
+                btn.innerText = "Stop";
+                btn.classList.replace('bg-green-600', 'bg-red-600');
+            }
+        }
+
+        function updateStopwatch() {
+            stopwatchElapsed = Date.now() - stopwatchStart;
+            let s = Math.floor(stopwatchElapsed / 1000);
+            let ms = Math.floor((stopwatchElapsed % 1000) / 10);
+            document.getElementById('stopwatchDisplay').innerText = 
+                (s < 10 ? "0" + s : s) + ":" + (ms < 10 ? "0" + ms : ms);
+        }
+
+        function resetStopwatch() {
+            stopwatchRunning = false;
+            clearInterval(stopwatchInterval);
+            stopwatchElapsed = 0;
+            document.getElementById('stopwatchDisplay').innerText = "00:00";
+            document.getElementById('stopwatchBtn').innerText = "Start";
+            document.getElementById('stopwatchBtn').className = "bg-green-600 hover:bg-green-500 text-white text-xs py-1 px-2 rounded flex-1";
+        }
+
+        // --- MODULE 3: INTENSITY ---
+        function initIntensity() {
+            const setup1 = setupCanvas('classCanvas');
+            const setup2 = setupCanvas('quantCanvas');
+            if(!setup1 || !setup2) return;
+            
+            const c1 = setup1;
+            const c2 = setup2;
+            let t1 = 0;
+            let photons = [];
+
+            function animate() {
+                if(activeTab !== 'intensity') { requestAnimationFrame(animate); return; }
+                
+                // Classical
+                const amp = parseFloat(document.getElementById('classSlider').value);
+                c1.ctx.clearRect(0,0, c1.width, c1.height);
+                c1.ctx.strokeStyle = '#a855f7'; c1.ctx.lineWidth = 3; c1.ctx.beginPath();
+                t1 += 0.1;
+                for(let x=0; x<c1.width; x++) {
+                    c1.ctx.lineTo(x, c1.height/2 + amp * Math.sin(x*0.05 - t1));
+                }
+                c1.ctx.stroke();
+
+                // Quantum
+                const intensity = parseInt(document.getElementById('quantSlider').value);
+                c2.ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                c2.ctx.fillRect(0,0, c2.width, c2.height);
+                if(Math.random() < intensity * 0.01) {
+                    photons.push({ x: 0, y: Math.random() * c2.height, vx: 5 + Math.random()*2, size: 2 });
+                }
+                c2.ctx.fillStyle = '#facc15';
+                for(let i=photons.length-1; i>=0; i--) {
+                    let p = photons[i]; p.x += p.vx;
+                    c2.ctx.beginPath(); c2.ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); c2.ctx.fill();
+                    if(p.x > c2.width) photons.splice(i, 1);
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // --- MODULE 4: STRING PHYSICS & AUDIO ---
+        let stringPoints = [];
+        const numPoints = 60; // Reduced for stability
+        let isDragging = false;
+        let dragIndex = -1;
+
+        function setGuitarPreset(note) {
+            // Map notes to Tension/Density approx values
+            // Freq ~ sqrt(T/Density)
+            // Low E is very thick, low tension relative to mass
+            const presets = {
+                'E2': { t: 0.20, d: 8 },
+                'A2': { t: 0.35, d: 6 },
+                'D3': { t: 0.45, d: 4 },
+                'G3': { t: 0.55, d: 3 },
+                'B3': { t: 0.70, d: 2 },
+                'E4': { t: 0.90, d: 1 }
+            };
+            
+            const p = presets[note];
+            if(p) {
+                document.getElementById('stringTension').value = p.t;
+                document.getElementById('stringDensity').value = p.d;
+                
+                // Highlight button
+                document.querySelectorAll('.string-btn').forEach(b => b.classList.remove('active-string'));
+                event.target.classList.add('active-string');
+
+                // Trigger small pluck to hear it
+                playStringSound(calculateFreq(p.t, p.d) * 20);
+            }
+        }
+        
+        function calculateFreq(t, d) {
+             const width = document.getElementById('stringCanvas').width || 800; // fallback
+             const estimatedSpeed = Math.sqrt(t / (d * 0.1)) * 100;
+             return estimatedSpeed / (2 * width) * 10;
+        }
+
+        // Play Sound Function
+        function playStringSound(frequency) {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'triangle'; // Guitar-ish sound
+            oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+
+            // Envelope (Attack -> Decay)
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.05); // Attack
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.0); // Decay
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 1.0);
+        }
+
+        function initString() {
+            const setup = setupCanvas('stringCanvas');
+            if(!setup) return;
+            const { canvas, ctx, width, height } = setup;
+            
+            // Re-init points if size changed significantly
+            if(stringPoints.length === 0) {
+                const spacing = width / numPoints;
+                for(let i=0; i<=numPoints; i++) {
+                    stringPoints.push({ x: i * spacing, y: height / 2, baseY: height / 2, vy: 0 });
+                }
+            }
+
+            // Inputs
+            canvas.onmousedown = (e) => handleStart(e.clientX, e.clientY, canvas);
+            canvas.ontouchstart = (e) => { e.preventDefault(); handleStart(e.touches[0].clientX, e.touches[0].clientY, canvas); };
+            
+            // On Release -> Play Sound
+            const handleRelease = () => {
+                if(isDragging) {
+                    isDragging = false; 
+                    dragIndex = -1;
+                    
+                    const tension = parseFloat(document.getElementById('stringTension').value);
+                    const density = parseFloat(document.getElementById('stringDensity').value);
+                    const estFreq = calculateFreq(tension, density);
+                    
+                    playStringSound(estFreq * 20); // Scale up for audible range (Hz)
+                }
+            };
+
+            window.onmouseup = handleRelease;
+            window.ontouchend = handleRelease;
+            
+            canvas.onmousemove = (e) => handleMove(e.clientX, e.clientY, canvas);
+            canvas.ontouchmove = (e) => { e.preventDefault(); handleMove(e.touches[0].clientX, e.touches[0].clientY, canvas); };
+
+            function handleStart(cx, cy, cvs) {
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+                
+                const rect = cvs.getBoundingClientRect();
+                const mx = cx - rect.left;
+                let minDist = 1000, closest = -1;
+                stringPoints.forEach((p, i) => {
+                    const d = Math.abs(p.x - mx);
+                    if(d < minDist) { minDist = d; closest = i; }
+                });
+                if(minDist < 60) { isDragging = true; dragIndex = closest; }
+            }
+
+            function handleMove(cx, cy, cvs) {
+                if(!isDragging) return;
+                const rect = cvs.getBoundingClientRect();
+                stringPoints[dragIndex].y = cy - rect.top;
+                stringPoints[dragIndex].vy = 0;
+            }
+
+            function animate() {
+                if(activeTab !== 'string') { requestAnimationFrame(animate); return; }
+                
+                const tension = parseFloat(document.getElementById('stringTension').value);
+                const density = parseFloat(document.getElementById('stringDensity').value);
+                
+                // Physics constants derived from sliders
+                // Higher tension = stronger pull (k)
+                // Higher density = harder to move (mass effect in accel)
+                const k = tension; 
+                const damp = 0.99 - (density * 0.005); // Thick strings dampen faster
+                const invMass = 1 / density;
+
+                // Stats Display
+                const estimatedSpeed = Math.sqrt(tension / (density * 0.1)) * 100; // rough scale
+                const estFreq = estimatedSpeed / (2 * width); // f = v / 2L
+                document.getElementById('stringSpeedVal').innerText = estimatedSpeed.toFixed(0) + " px/s";
+                
+                // Show Audible Freq estimate
+                const audibleFreq = (estFreq * 10 * 20).toFixed(0);
+                document.getElementById('stringFreqVal').innerText = "~" + audibleFreq + " Hz";
+
+                ctx.clearRect(0,0, width, height);
+
+                // Simulation Step
+                for(let i=1; i<numPoints-1; i++) {
+                    if(i === dragIndex && isDragging) continue;
+                    let p = stringPoints[i];
+                    let prev = stringPoints[i-1];
+                    let next = stringPoints[i+1];
+                    
+                    let force = k * (prev.y + next.y - 2*p.y);
+                    force += 0.005 * (p.baseY - p.y); // center restore
+                    
+                    let accel = force * invMass;
+                    p.vy += accel;
+                    p.vy *= damp;
+                }
+                
+                // Position Update
+                for(let i=1; i<numPoints-1; i++) {
+                    if(i === dragIndex && isDragging) continue;
+                    stringPoints[i].y += stringPoints[i].vy;
+                }
+
+                // Draw
+                ctx.strokeStyle = colors.primary;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(stringPoints[0].x, stringPoints[0].y);
+                for(let i=1; i<=numPoints; i++) {
+                    // Simple smoothing
+                    if(i < numPoints) {
+                        ctx.lineTo(stringPoints[i].x, stringPoints[i].y);
+                    }
+                }
+                ctx.stroke();
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function resetString() {
+            stringPoints = [];
+            initString();
+        }
+
+        // Init Lucide properly
+        window.addEventListener('load', () => {
+            if(window.lucide) lucide.createIcons();
+        });
+        
+        // Start
+        initCircle();
+
+    </script>
+</body>
+</html>
